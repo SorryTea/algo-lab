@@ -258,3 +258,33 @@ API forum zwraca DTO zamiast bezpośrednio serializować encje EF Core. To ważn
 DTO upraszczają też dane dla Reacta. Nick autora jest składany po stronie backendu: jeśli użytkownik ma `Nickname`, API zwraca nick, a jeśli go nie ma, używa lokalnej części adresu email. Lista postów zwraca `CommentsCount` zamiast całej listy komentarzy, dzięki czemu odpowiedź jest lekka i wystarcza do widoku listy. Pełne komentarze są pobierane dopiero w szczegółach posta.
 
 Requesty do tworzenia postów i komentarzy mają osobne klasy (`CreatePostRequest`, `CreateCommentRequest`) z walidacją przez DataAnnotations. `Required` pilnuje wymaganych pól, a `MaxLength` ogranicza długość tytułu, treści posta i treści komentarza już na wejściu do API.
+
+## Powiadomienia
+
+Powiadomienia informują użytkownika, że ktoś skomentował jego post na forum. System działa hybrydowo: każde zdarzenie zapisuje powiadomienie in-app w bazie, a dodatkowo może wysłać maila, jeśli autor posta ma włączone powiadomienia email. Dzięki temu użytkownik widzi historię zdarzeń w aplikacji, ale nie jest zmuszony do otrzymywania wiadomości na skrzynkę.
+
+### Model danych
+
+Tabela `Notification` przechowuje pojedyncze powiadomienie przypisane do użytkownika. Pole `UserId` jest kluczem obcym do `AppUser` i określa, do kogo należy powiadomienie. `Message` zawiera tekst widoczny w UI, np. informację o nowym komentarzu, a `Link` jest opcjonalną ścieżką do miejsca w aplikacji, np. `/forum/posts/12`. Pole `IsRead` mówi, czy użytkownik już przeczytał powiadomienie, a `CreatedAt` służy do sortowania najnowszych wpisów na początku listy. Dodatkowo `AppUser` ma pole `EmailNotificationsEnabled`, domyślnie ustawione na `true`, które pozwala użytkownikowi wyłączyć tylko kanał mailowy bez wyłączania powiadomień in-app.
+
+### Architektura
+
+Wysyłka maili jest schowana za interfejsem `IEmailService`, więc implementację można łatwo wymienić, np. z MailKit na SendGrid, bez przepisywania kontrolerów. Aktualny `SmtpEmailService` używa MailKit zamiast przestarzałego `SmtpClient`, a konfigurację SMTP pobiera przez `IOptions<EmailSettings>` z `appsettings.json` i środowiskowego `appsettings.Development.json`. Trigger znajduje się w `ForumController.CreateComment`: po dodaniu komentarza backend ładuje autora posta, pomija self-comment, zawsze zapisuje `Notification` do bazy, a mail wysyła tylko wtedy, gdy `EmailNotificationsEnabled` jest włączone i użytkownik ma adres email. Wysyłka maila jest opakowana w `try/catch`, więc awaria SMTP nie blokuje zapisania komentarza ani powiadomienia w aplikacji.
+
+### Endpoints
+
+| Metoda | Ścieżka | Opis |
+|---|---|---|
+| GET | `/api/notifications` | Zwraca maksymalnie 50 najnowszych powiadomień aktualnie zalogowanego użytkownika oraz `unreadCount`. |
+| POST | `/api/notifications/{id}/read` | Oznacza jedno powiadomienie jako przeczytane, ale tylko jeśli należy do aktualnego użytkownika. |
+| POST | `/api/notifications/read-all` | Oznacza wszystkie nieprzeczytane powiadomienia aktualnego użytkownika jako przeczytane i zwraca liczbę zmienionych wpisów. |
+
+Wszystkie endpointy `NotificationsController` wymagają zalogowania przez `[Authorize]`. Każde zapytanie filtruje dane po `UserId`, więc użytkownik widzi i modyfikuje wyłącznie swoje powiadomienia; podanie cudzego `id` kończy się odpowiedzią `404 Not Found`.
+
+### Frontend
+
+Po stronie Reacta powiadomienia obsługuje komponent `NotificationBell` osadzony w `Navbar`. Jest widoczny tylko dla zalogowanych użytkowników, pokazuje badge z liczbą nieprzeczytanych powiadomień i rozwijany dropdown z listą zdarzeń oraz akcjami. Komponent pobiera dane po zalogowaniu i odświeża je pollingiem co 30 sekund, żeby licznik reagował bez przeładowania strony. Kliknięcie powiadomienia oznacza je jako przeczytane przez API, a jeśli wpis ma `Link`, frontend przekierowuje użytkownika do odpowiedniego posta.
+
+### Konfiguracja maili
+
+W trybie deweloperskim maile są wysyłane przez Gmail SMTP z App Password, portem `587` i StartTLS. Dane dostępowe trzymamy w `appsettings.Development.json`, który jest poza gitem i znajduje się w `.gitignore`, więc hasła nie trafiają do repozytorium. Rozwiązanie jest przyjazne prywatnościowo: powiadomienia mailowe można wyłączyć w profilu, a stopka wiadomości wyjaśnia, dlaczego użytkownik dostał maila i gdzie może zmienić ustawienia.
