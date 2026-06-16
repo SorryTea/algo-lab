@@ -50,6 +50,9 @@ namespace algorithms_visualizer.Areas.Identity.Pages.Account.Manage
             [Display(Name = "Nickname")]
             public string Nickname { get; set; }
 
+            [Display(Name = "Powiadomienia email")]
+            public bool EmailNotificationsEnabled { get; set; }
+
             [Display(Name = "Avatar")]
             public IFormFile AvatarFile { get; set; }
         }
@@ -61,7 +64,8 @@ namespace algorithms_visualizer.Areas.Identity.Pages.Account.Manage
 
             Input = new InputModel
             {
-                Nickname = user.Nickname
+                Nickname = user.Nickname,
+                EmailNotificationsEnabled = user.EmailNotificationsEnabled
             };
         }
 
@@ -96,6 +100,8 @@ namespace algorithms_visualizer.Areas.Identity.Pages.Account.Manage
             {
                 user.Nickname = Input.Nickname;
             }
+
+            user.EmailNotificationsEnabled = Input.EmailNotificationsEnabled;
 
             // 2. Avatar upload
             if (Input.AvatarFile != null && Input.AvatarFile.Length > 0)

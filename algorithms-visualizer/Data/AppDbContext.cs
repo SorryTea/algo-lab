@@ -1,5 +1,6 @@
 using algorithms_visualizer.Models.Algorithms;
 using algorithms_visualizer.Models.Forum;
+using algorithms_visualizer.Models.Notifications;
 using algorithms_visualizer.Models.Users;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -18,5 +19,7 @@ namespace algorithms_visualizer.Data
         public DbSet<ForumCategory> ForumCategories { get; set; }
         public DbSet<ForumPost> ForumPosts { get; set; }
         public DbSet<ForumComment> ForumComments { get; set; }
+
+        public DbSet<Notification> Notifications { get; set; }
     }
 }

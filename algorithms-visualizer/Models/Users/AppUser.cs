@@ -10,4 +10,6 @@ public class AppUser : IdentityUser
 
     [MaxLength(200)]
     public string? AvatarPath { get; set; }
+
+    public bool EmailNotificationsEnabled { get; set; } = true;
 }
