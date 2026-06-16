@@ -1,5 +1,6 @@
 import { NavLink, Link } from "react-router";
 import ThemeToggle from "../ThemeToggle";
+import NotificationBell from "./NotificationBell.jsx";
 import { useAuth } from "../../lib/auth.jsx";
 
 const linkClass = ({ isActive }) =>
@@ -90,6 +91,7 @@ export default function Navbar() {
           <NavLink to="/faq" className={linkClass}>FAQ</NavLink>
 
           <ThemeToggle />
+          <NotificationBell />
           <span className="mx-2 h-5 w-px bg-obsidian-border" />
           <UserMenu />
         </div>

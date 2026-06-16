@@ -113,3 +113,27 @@ export async function deleteForumPost(id) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return true;
 }
+
+export async function getNotifications() {
+  const res = await fetch(`${API_BASE}/notifications`, { credentials: "include" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function markNotificationRead(id) {
+  const res = await fetch(`${API_BASE}/notifications/${id}/read`, {
+    method: "POST",
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return true;
+}
+
+export async function markAllNotificationsRead() {
+  const res = await fetch(`${API_BASE}/notifications/read-all`, {
+    method: "POST",
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return true;
+}
