@@ -1,6 +1,9 @@
+using System.Net;
 using algorithms_visualizer.Data;
 using algorithms_visualizer.Models.Forum;
+using algorithms_visualizer.Models.Notifications;
 using algorithms_visualizer.Models.Users;
+using algorithms_visualizer.Services.Email;
 using algorithms_visualizer.Services.Models.Forum;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -15,11 +18,19 @@ public class ForumController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly UserManager<AppUser> _userManager;
+    private readonly IEmailService _emailService;
+    private readonly ILogger<ForumController> _logger;
 
-    public ForumController(AppDbContext context, UserManager<AppUser> userManager)
+    public ForumController(
+        AppDbContext context,
+        UserManager<AppUser> userManager,
+        IEmailService emailService,
+        ILogger<ForumController> logger)
     {
         _context = context;
         _userManager = userManager;
+        _emailService = emailService;
+        _logger = logger;
     }
 
     // GET /api/forum/categories
@@ -172,8 +183,11 @@ public class ForumController : ControllerBase
             return Unauthorized();
         }
 
-        var postExists = await _context.ForumPosts.AnyAsync(post => post.Id == id);
-        if (!postExists)
+        var post = await _context.ForumPosts
+            .Include(post => post.Author)
+            .FirstOrDefaultAsync(post => post.Id == id);
+
+        if (post == null)
         {
             return NotFound("Post not found");
         }
@@ -188,6 +202,64 @@ public class ForumController : ControllerBase
 
         _context.ForumComments.Add(comment);
         await _context.SaveChangesAsync();
+
+        // Wyslanie powiadomienia autorowi posta.
+        // Pomijamy, jesli autor komentuje swoj wlasny post.
+        if (post.AuthorId != user.Id && post.Author != null)
+        {
+            var commenterName = GetAuthorDisplayName(user);
+            if (string.IsNullOrWhiteSpace(commenterName))
+            {
+                commenterName = "ktoś";
+            }
+
+            var notificationMessage = $"{commenterName} skomentował Twój post \"{post.Title}\"";
+            var postLink = $"/forum/posts/{post.Id}";
+
+            var notification = new Notification
+            {
+                UserId = post.AuthorId,
+                Message = notificationMessage,
+                Link = postLink,
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow
+            };
+            _context.Notifications.Add(notification);
+            await _context.SaveChangesAsync();
+
+            if (post.Author.EmailNotificationsEnabled && !string.IsNullOrWhiteSpace(post.Author.Email))
+            {
+                try
+                {
+                    var encodedCommenterName = WebUtility.HtmlEncode(commenterName);
+                    var encodedCommentContent = WebUtility.HtmlEncode(request.Content);
+                    var encodedPostTitle = WebUtility.HtmlEncode(post.Title);
+
+                    var html = $@"
+                    <h2>Nowy komentarz pod Twoim postem</h2>
+                    <p><strong>{encodedCommenterName}</strong> napisał:</p>
+                    <blockquote style='border-left: 3px solid #6d28d9; padding-left: 12px; color: #555;'>
+                        {encodedCommentContent}
+                    </blockquote>
+                    <p>Post: <em>{encodedPostTitle}</em></p>
+                    <p><a href='https://localhost:5173{postLink}'>Zobacz post</a></p>
+                    <hr>
+                    <p style='color: #999; font-size: 12px;'>
+                        Otrzymujesz tę wiadomość bo masz włączone powiadomienia email w profilu.
+                        Możesz je wyłączyć w ustawieniach konta.
+                    </p>";
+
+                    await _emailService.SendAsync(
+                        post.Author.Email,
+                        $"Nowy komentarz: {post.Title}",
+                        html);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to send email notification for comment on post {PostId}", post.Id);
+                }
+            }
+        }
 
         return Ok(new { id = comment.Id });
     }

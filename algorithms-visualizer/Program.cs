@@ -1,6 +1,7 @@
 using algorithms_visualizer.Data;
 using algorithms_visualizer.Models.Users;
 using algorithms_visualizer.Services;
+using algorithms_visualizer.Services.Email;
 using algorithms_visualizer.Services.Graphs;
 using algorithms_visualizer.Services.Searching;
 using algorithms_visualizer.Services.Sorting;
@@ -46,7 +47,9 @@ builder.Services.AddCors(options =>
 });
 
 // Add services to the container.
-
+builder.Services.Configure<EmailSettings>(
+    builder.Configuration.GetSection("EmailSettings"));
+builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 builder.Services.AddScoped<ISortingAlgorithm, BubbleSortService>();
 builder.Services.AddScoped<ISortingAlgorithm, SelectionSortService>();
 builder.Services.AddScoped<ISortingAlgorithm, InsertionSortService>();
